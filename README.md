@@ -6,7 +6,8 @@ Notebook que recupera **250 subastas finalizadas** de [Bring a Trailer](https://
 
 | Archivo | Descripción |
 |---|---|
-| `scraping_subastas_carros.ipynb` | Script de scraping completo, con la explicación de las expresiones regulares |
+| `scraping.py` | Script de scraping completo (lo usará la app Flet) |
+| `scraping_subastas_carros.ipynb` | Importa `scraping.py`, explica las expresiones regulares y muestra el CSV |
 | `subastas_carros.csv` | Salida del scraping (se genera al ejecutar el notebook) |
 
 ## Requisitos
@@ -20,7 +21,8 @@ pip install requests beautifulsoup4 lxml pandas jupyter
 
 ## Uso
 
-1. Abrir el notebook: `jupyter notebook scraping_subastas_carros.ipynb`
+0. Opcional, sin notebook: `python scraping.py`
+1. Abrir el notebook (en la misma carpeta que `scraping.py`): `jupyter notebook scraping_subastas_carros.ipynb`
 2. Ejecutar las celdas en orden (`Run All`).
 3. La celda final de ejecución llama a:
 
