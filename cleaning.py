@@ -91,6 +91,18 @@ def normalizar_marca(texto):
     return ALIAS_MARCAS.get(clave, " ".join(w.capitalize() if w.islower() else w for w in m.split()))
 
 
+def marca_desde_titulo(titulo):
+    """Respaldo: si la página no trae la viñeta 'Make:', busca una marca conocida en el título."""
+    if not isinstance(titulo, str):
+        return NO_INFORMADO
+    candidatas = {m.lower(): m for m in PAIS_ORIGEN}
+    candidatas.update({k: v for k, v in ALIAS_MARCAS.items()})
+    for nombre in sorted(candidatas, key=len, reverse=True):      # primero los nombres más largos
+        if re.search(r"(?<![\w-])" + re.escape(nombre) + r"(?![\w-])", titulo, re.IGNORECASE):
+            return candidatas[nombre]
+    return NO_INFORMADO
+
+
 def extraer_anio(titulo):
     if not isinstance(titulo, str):
         return np.nan
@@ -152,6 +164,10 @@ def limpiar(archivo_entrada="subastas_carros.csv", archivo_salida="autos_limpios
 
     # 5. Marca, modelo, transmisión
     df["marca"] = df["marca"].apply(normalizar_marca)
+    sin_marca = df["marca"] == NO_INFORMADO
+    df.loc[sin_marca, "marca"] = df.loc[sin_marca, "titulo"].apply(marca_desde_titulo)
+    log("Marca desde el título", "si no hay viñeta 'Make:', se busca una marca conocida en el título",
+        (sin_marca & (df["marca"] != NO_INFORMADO)).sum())
     df["modelo"] = (df["modelo"].astype("string").str.replace(r"^\s*Model:\s*", "", regex=True, case=False)
                     .str.strip().replace("", pd.NA).fillna(NO_INFORMADO))
     df["transmision"] = df["transmision"].apply(normalizar_transmision)
@@ -217,4 +233,3 @@ def limpiar(archivo_entrada="subastas_carros.csv", archivo_salida="autos_limpios
 if __name__ == "__main__":
     df_limpio, reglas = limpiar()
     print(pd.DataFrame(reglas).to_string(index=False))
-

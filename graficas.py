@@ -78,10 +78,16 @@ def grafica_conteos(df, top_marcas=15):
     """4) Barras de conteo por marca y por país de origen (2 subplots)."""
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(15, 6))
     marcas = _sin_no_informado(df, "marca")["marca"].value_counts().head(top_marcas)
-    sns.barplot(x=marcas.values, y=marcas.index, hue=marcas.index, legend=False, ax=a1)
+    if len(marcas):
+        sns.barplot(x=marcas.values, y=marcas.index, hue=marcas.index, legend=False, ax=a1)
+    else:
+        a1.text(0.5, 0.5, "Sin datos de marca", ha="center", transform=a1.transAxes)
     a1.set(title=f"Subastas por marca (top {top_marcas})", xlabel="Número de subastas", ylabel="")
     paises = _sin_no_informado(df, "pais_origen")["pais_origen"].value_counts()
-    sns.barplot(x=paises.values, y=paises.index, hue=paises.index, legend=False, ax=a2)
+    if len(paises):
+        sns.barplot(x=paises.values, y=paises.index, hue=paises.index, legend=False, ax=a2)
+    else:
+        a2.text(0.5, 0.5, "Sin datos de país de origen", ha="center", transform=a2.transAxes)
     a2.set(title="Subastas por país de origen de la marca", xlabel="Número de subastas", ylabel="")
     for ax in (a1, a2):
         for c in ax.containers:
