@@ -1,0 +1,10 @@
+flet>=1.0
+requests
+beautifulsoup4
+lxml
+pandas
+numpy
+matplotlib
+seaborn
+pymongo
+jupyter
