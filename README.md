@@ -1,85 +1,59 @@
-# Subastas de Autos Clásicos · Fase 1: Scraping
-
-Notebook que recupera **250 subastas finalizadas** de [Bring a Trailer](https://bringatrailer.com/auctions/results/) y las guarda en un CSV crudo (`subastas_carros.csv`). Es la primera fase del proyecto de análisis descriptivo de precios y características de autos clásicos (Flet + MongoDB).
-
-## Contenido
-
-| Archivo | Descripción |
-|---|---|
-| `scraping.py` | Script de scraping completo (lo usará la app Flet) |
-| `scraping_subastas_carros.ipynb` | Importa `scraping.py`, explica las expresiones regulares y muestra el CSV |
-| `subastas_carros.csv` | Salida del scraping (se genera al ejecutar el notebook) |
-
-## Requisitos
-
-- Python 3.10 o superior (se usa la sintaxis `dict | None`)
-- Librerías:
-
+Subastas de Autos Clásicos
+Aplicación en Flet para el análisis descriptivo de precios y características de autos clásicos subastados en Bring a Trailer.
+Estructura
+Archivo	Fase	Descripción
+`scraping.py`	1	Scraping de 250 subastas -> `subastas_carros.csv`
+`scraping_subastas_carros.ipynb`	1	Mismo código por etapas + explicación de las expresiones regulares
+`cleaning.py`	2	Limpieza y preprocesamiento -> `autos_limpios.csv` y `registro_reglas.json`
+`limpieza_datos.ipynb`	2	Mismo código por etapas + registro de reglas aplicadas
+`mongo_load.py`	3	Carga a MongoDB (`proyecto_autos.subastas`) y verificación
+`carga_mongodb.ipynb`	3	Mismo código por etapas + conteo, campos y documentos de ejemplo
+`graficas.py`	4	Las 4 gráficas descriptivas (matplotlib / seaborn)
+`graficas_descriptivas.ipynb`	4	Mismo código por etapas, con las 4 gráficas mostradas
+`app.py`	todas	Aplicación Flet con el menú
+`requirements.txt`		Dependencias
+Instalación
 ```bash
-pip install requests beautifulsoup4 lxml pandas jupyter
+pip install -r requirements.txt
 ```
-
-## Uso
-
-0. Opcional, sin notebook: `python scraping.py`
-1. Abrir el notebook (en la misma carpeta que `scraping.py`): `jupyter notebook scraping_subastas_carros.ipynb`
-2. Ejecutar las celdas en orden (`Run All`).
-3. La celda final de ejecución llama a:
-
-```python
-ejecutar_scraping(paginas=8, max_subastas=250, archivo_salida="subastas_carros.csv")
+Se necesita Python 3.10+ y un servidor MongoDB local (`mongodb://localhost:27017`) para la Fase 3. Se probó con Flet 1.1.4.
+Ejecución
+Opción A, desde la app (menú de izquierda a derecha, en orden):
+```bash
+python app.py
 ```
-
-Tarda varios minutos porque se pausa de 1.5 a 3 segundos entre peticiones para no saturar el sitio.
-
-## Cómo funciona
-
-1. **`extraer_json_desde_script`**: localiza el JSON embebido en un `<script>` de la página de resultados (`auctionsCompletedInitialData`) y lo convierte a diccionario.
-2. **`obtener_urls_subastas`**: toma las URLs de la página 1 desde ese JSON, pide las páginas 2 a 8 a la API de paginación (36 por página) y, si no alcanzó, completa por década desde el HTML. Elimina duplicados conservando el orden.
-3. **`extraer_campos`**: descarga cada subasta y extrae los campos con BeautifulSoup y expresiones regulares.
-4. **`ejecutar_scraping`**: recorre las URLs (máximo 250) y escribe cada fila con `csv.DictWriter` (`utf-8`, `newline=""`).
-
-## Columnas del CSV
-
-| Columna | Contenido | Ejemplo |
-|---|---|---|
-| `url` | Enlace de la subasta | `https://bringatrailer.com/listing/...` |
-| `titulo` | Título completo (incluye año, marca, modelo y "No Reserve:" si aplica) | `No Reserve: 1987 Porsche 911 Carrera` |
-| `resultado_subasta` | Precio y fecha finales | `Sold for USD $52,000 on 5/12/25` |
-| `marca` | Viñeta de marca | `Make: Porsche` |
-| `modelo` | Viñeta de modelo | `Model: 911` |
-| `kilometraje` | Viñeta de distancia | `45k Miles Shown` |
-| `transmision` | Viñeta de transmisión | `5-Speed Manual Transaxle` |
-| `titulo_legal` | Estatus legal del título | `Clean California Title` |
-| `ubicacion` | Viñeta de ubicación | `Location: Austin, Texas` |
-| `fotos` | Texto con el número de fotos | `View All 24 Photos` |
-| `comentarios` | Texto con el número de comentarios | `42 Comments` |
-
-Los datos se guardan **crudos**, tal como aparecen en la página. El parseo de precios, kilometraje, año, etc. se hace en la Fase 2 (limpieza). El año no tiene columna propia: está dentro de `titulo`.
-
-## Expresiones regulares
-
-Se usan con `re.search`, que devuelve la primera coincidencia en cualquier parte del texto. El detalle de cada una está en la sección 4 del notebook.
-
-| Campo | Patrón | Qué detecta |
-|---|---|---|
-| Resultado | `(?:Sold for\|Bid to)\s+(?:USD\s+)?\$[\d,]+\s+on\s+\d{1,2}/\d{1,2}/\d{2,4}` | "Sold for" o "Bid to", monto con `$` y fecha mes/día/año |
-| Kilometraje | `\b(miles\|kilometers\|km\|tmu)\b` | Viñeta con unidad de distancia |
-| Transmisión | `\b(manual\|automatic\|pdk\|dsg\|tiptronic\|cvt\|transmission\|gearbox\|transaxle\|speed)\b` | Viñeta con palabras de transmisión |
-| Título legal | `\b(?:Clean\|Salvage\|Rebuilt\|Reconstructed\|Duplicate\|Bonded)\s+(?:[A-Za-z]+\s+){0,2}Title\b\|\bBill of Sale\b` | Estatus + hasta 2 palabras + "Title", o "Bill of Sale" |
-| Fotos | `(?:View\s+All\s+)?\d[\d,]*\s+Photos?\b` | "View All 24 Photos", "50 Photos", "view all 3 photos" |
-| Comentarios | `\d[\d,]*\s+Comments?\b` | "42 Comments", "150 comments", "0 COMMENTS" |
-
-Todas se aplican con `re.IGNORECASE`.
-
-## Notas
-
-- Si un campo no se encuentra en una página queda vacío en el CSV.
-- Las páginas que responden con un código distinto de 200 se omiten y se muestra un aviso, por lo que el CSV puede tener menos de 250 filas.
-- El sitio puede cambiar su estructura HTML o bloquear peticiones; si el CSV sale vacío, revisar los selectores y los encabezados `HEADERS`.
-
-## Siguientes fases
-
-2. Limpieza y preprocesamiento (`autos_limpios.csv` + registro de reglas)
-3. Carga a MongoDB (`proyecto_autos.subastas`)
-4. Gráficas descriptivas y aplicación Flet
+Scraping / Generar CSV -> `subastas_carros.csv`
+Limpieza de datos -> `autos_limpios.csv` + tabla de reglas
+MongoDB -> carga y verificación (conteo, campos, documentos de ejemplo)
+Precio final por transmisión (Boxplot)
+Histograma de precio final y kilometraje
+Kilometraje vs precio / Año vs precio (Scatter)
+Conteo por marca / por país de origen (Barras)
+Opción B, sin interfaz: `python scraping.py`, luego `python cleaning.py`, luego `python mongo_load.py`.
+Las gráficas leen de MongoDB; si no hay servidor, usan `autos_limpios.csv`.
+Fase 1 · Scraping
+Detalle completo, con la explicación de cada expresión regular, en `scraping_subastas_carros.ipynb`.
+Columnas del CSV crudo: `url, titulo, resultado_subasta, marca, modelo, kilometraje, transmision, titulo_legal, ubicacion, fotos, comentarios` (texto tal como aparece en la página).
+Campo	Patrón	Detecta
+Resultado	`(?:Sold for|Bid to)\s+(?:USD\s+)?\$[\d,]+\s+on\s+\d{1,2}/\d{1,2}/\d{2,4}`	"Sold for USD $25,000 on 5/12/25"
+Fotos	`(?:View\s+All\s+)?\d[\d,]*\s+Photos?\b`	"View All 24 Photos", "50 Photos"
+Comentarios	`\d[\d,]*\s+Comments?\b`	"42 Comments", "0 COMMENTS"
+Fase 2 · Limpieza
+Reglas principales (el registro completo con conteos se genera en `registro_reglas.json`):
+Nombres de columnas en snake_case.
+Duplicados por URL y por marca-modelo-año-precio-fecha.
+Precio: se quitan `$`, moneda y comas. `Sold for` = vendido; `Bid to` = puja que no alcanzó la reserva (`vendido=False`).
+Kilometraje: todo a km (millas x 1.609344, `k` = x1000); `TMU` o vacío = `NaN`, sin imputar.
+Año: primer número de 4 dígitos del título. No Reserve: título que empieza con "No Reserve".
+Marca y transmisión normalizadas (Manual / Automática / No informado).
+País de origen: país de la marca (diccionario), no la ubicación del vendedor.
+Se eliminan filas sin precio o sin año; el texto faltante pasa a "No informado".
+Outliers de precio y kilometraje (regla del IQR): solo se marcan en `outlier_precio` y `outlier_kilometraje`, no se eliminan.
+Columnas de `autos_limpios.csv`: `url, titulo, anio, marca, modelo, pais_origen, transmision, kilometraje_km, precio_final, vendido, no_reserve, fecha_subasta, titulo_legal, ubicacion, fotos, comentarios, outlier_precio, outlier_kilometraje`.
+Fase 3 · MongoDB
+Base `proyecto_autos`, colección `subastas`. `cargar_csv()` borra el contenido previo, inserta los documentos, crea un índice único por `url` y devuelve el conteo, los campos y documentos de ejemplo.
+Fase 4 · Gráficas
+Boxplot de precio final por transmisión, No Reserve y marcas frecuentes (escala logarítmica).
+Histograma + KDE de precio final y de kilometraje.
+Scatter kilometraje vs precio y año vs precio.
+Barras de conteo por marca y por país de origen.
