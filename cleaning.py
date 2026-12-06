@@ -1,4 +1,4 @@
-"""Fase 2: limpieza y preprocesamiento de subastas_carros.csv -> autos_limpios.csv."""
+"""Fase 2: limpieza y preprocesamiento de subasta_autos.csv -> autos_limpios.csv."""
 import json
 import re
 
@@ -125,7 +125,7 @@ def marcar_outliers_iqr(serie):
 
 
 # ---------------------------------------------------------------- pipeline
-def limpiar(archivo_entrada="subastas_carros.csv", archivo_salida="autos_limpios.csv",
+def limpiar(archivo_entrada="subasta_autos.csv", archivo_salida="autos_limpios.csv",
             archivo_reglas="registro_reglas.json"):
     """Aplica las reglas de limpieza. Devuelve (DataFrame limpio, lista con el registro de reglas)."""
     registro = []
@@ -148,19 +148,23 @@ def limpiar(archivo_entrada="subastas_carros.csv", archivo_salida="autos_limpios
 
     # 3. Precio, estado de la subasta y fecha
     parsed = df["resultado_subasta"].apply(parsear_precio)
-    df["precio_final"] = parsed.str[0]
+    precio_texto = pd.to_numeric(df["precio_final"].astype("string").str.replace(r"[^\d.]", "", regex=True),
+                                 errors="coerce")
+    df["precio_final"] = precio_texto.fillna(parsed.str[0])
     df["vendido"] = parsed.str[1]
-    df["fecha_subasta"] = pd.to_datetime(parsed.str[2])
-    log("Parsear precio", "se quitan símbolo $, moneda (USD) y comas; 'Sold for' = vendido, "
+    fecha_texto = pd.to_datetime(df["fecha_subasta"], format="mixed", errors="coerce")
+    df["fecha_subasta"] = fecha_texto.fillna(pd.to_datetime(parsed.str[2]))
+    log("Parsear precio", "se quitan símbolo $, moneda (USD) y comas de precio_final; 'Sold for' = vendido, "
         "'Bid to' = puja máxima sin alcanzar reserva (vendido=False, el precio es la puja)",
         df["precio_final"].notna().sum())
     log("Parsear fecha de subasta", "formato mes/día/año -> datetime", df["fecha_subasta"].notna().sum())
 
     # 4. Título: No Reserve y año
     df["no_reserve"] = df["titulo"].fillna("").str.contains(r"^\s*No Reserve", case=False, regex=True)
-    df["anio"] = df["titulo"].apply(extraer_anio)
+    df["anio"] = pd.to_numeric(df["anio"], errors="coerce").fillna(df["titulo"].apply(extraer_anio))
     log("No Reserve", "True si el título empieza con 'No Reserve:'", df["no_reserve"].sum())
-    log("Año a numérico", "primer número de 4 dígitos (18xx/19xx/20xx) del título", df["anio"].notna().sum())
+    log("Año a numérico", "texto -> número; si falta, primer número de 4 dígitos (18xx/19xx/20xx) del título",
+        df["anio"].notna().sum())
 
     # 5. Marca, modelo, transmisión
     df["marca"] = df["marca"].apply(normalizar_marca)

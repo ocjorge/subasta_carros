@@ -23,6 +23,70 @@ HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
     "Referer": "https://bringatrailer.com/auctions/results/",
 }
+# País de origen de la marca (donde se fundó / fabrica el auto, no donde está el vendedor)
+PAIS_ORIGEN = {
+    "porsche": "Alemania",
+    "mercedes-benz": "Alemania",
+    "bmw": "Alemania",
+    "volkswagen": "Alemania",
+    "audi": "Alemania",
+    "opel": "Alemania",
+    "ferrari": "Italia",
+    "lamborghini": "Italia",
+    "maserati": "Italia",
+    "alfa romeo": "Italia",
+    "fiat": "Italia",
+    "lancia": "Italia",
+    "de tomaso": "Italia",
+    "jaguar": "Reino Unido",
+    "aston martin": "Reino Unido",
+    "land rover": "Reino Unido",
+    "mini": "Reino Unido",
+    "triumph": "Reino Unido",
+    "mg": "Reino Unido",
+    "lotus": "Reino Unido",
+    "bentley": "Reino Unido",
+    "rolls-royce": "Reino Unido",
+    "austin-healey": "Reino Unido",
+    "morgan": "Reino Unido",
+    "chevrolet": "Estados Unidos",
+    "ford": "Estados Unidos",
+    "dodge": "Estados Unidos",
+    "plymouth": "Estados Unidos",
+    "pontiac": "Estados Unidos",
+    "buick": "Estados Unidos",
+    "cadillac": "Estados Unidos",
+    "oldsmobile": "Estados Unidos",
+    "lincoln": "Estados Unidos",
+    "jeep": "Estados Unidos",
+    "amc": "Estados Unidos",
+    "shelby": "Estados Unidos",
+    "chrysler": "Estados Unidos",
+    "mercury": "Estados Unidos",
+    "international": "Estados Unidos",
+    "toyota": "Japón",
+    "nissan": "Japón",
+    "datsun": "Japón",
+    "honda": "Japón",
+    "mazda": "Japón",
+    "subaru": "Japón",
+    "mitsubishi": "Japón",
+    "acura": "Japón",
+    "lexus": "Japón",
+    "volvo": "Suecia",
+    "saab": "Suecia",
+    "renault": "Francia",
+    "peugeot": "Francia",
+    "citroën": "Francia",
+    "alpine": "Francia",
+    "vw": "Alemania",
+    "mercedes": "Alemania",
+    "chevy": "Estados Unidos",
+}
+
+# Marcas de dos palabras, para separar marca y modelo del título
+MARCAS_COMPUESTAS = ["Alfa Romeo", "Aston Martin", "Land Rover", "De Tomaso", "Rolls Royce",
+                     "Austin Healey", "Mercedes Benz"]
 
 
 def extraer_json_desde_script(html: str, nombre_var: str) -> dict | None:
@@ -131,6 +195,27 @@ def obtener_urls_subastas(session: requests.Session, paginas: int = 8) -> list[s
     return list(dict.fromkeys(urls))
 
 
+def marca_modelo_desde_titulo(titulo):
+    """Los títulos de BaT son '[No Reserve:] AÑO MARCA MODELO...'. Devuelve (marca, modelo)."""
+    if not titulo:
+        return None, None
+    t = re.sub(r"^\s*No Reserve:\s*", "", titulo, flags=re.IGNORECASE)
+    t = re.sub(r"^\s*(?:18|19|20)\d{2}\s+", "", t)            # quita el año del inicio
+    for m in MARCAS_COMPUESTAS:
+        if t.lower().startswith(m.lower() + " "):
+            return m, t[len(m):].strip() or None
+    partes = t.split(None, 1)
+    return (partes[0], partes[1]) if len(partes) > 1 else (partes[0] if partes else None, None)
+
+
+def pais_de_origen(marca):
+    """País de origen de la marca según el diccionario; 'No informado' si no está."""
+    if not marca:
+        return "No informado"
+    clave = re.sub(r"^\s*Make:\s*", "", marca, flags=re.IGNORECASE).strip().lower()
+    return PAIS_ORIGEN.get(clave, "No informado")
+
+
 def extraer_campos(html: str, url: str) -> dict:
     soup = BeautifulSoup(html, "lxml")
     texto_pagina = soup.get_text(" ", strip=True)
@@ -139,19 +224,25 @@ def extraer_campos(html: str, url: str) -> dict:
     # Título completo (incluye 'No Reserve:', año, marca y modelo juntos)
     titulo = h1.get_text(strip=True) if h1 else None
 
-    # Resultado de la subasta: "Sold for USD $25,000 on 5/12/25" o "Bid to $20,000 on 5/12/25"
+    # Año: primer número de 4 dígitos (18xx, 19xx o 20xx) del título
+    match_anio = re.search(r"\b(?:18|19|20)\d{2}\b", titulo or "")
+    anio = match_anio.group(0) if match_anio else None
+
+    # Resultado de la subasta, con grupos de captura: (1) Sold for/Bid to  (2) precio  (3) fecha
     match_resultado = re.search(
-        r"(?:Sold for|Bid to)\s+(?:USD\s+)?\$[\d,]+\s+on\s+\d{1,2}/\d{1,2}/\d{2,4}",
+        r"(Sold for|Bid to)\s+(?:USD\s+)?(\$[\d,]+)\s+on\s+(\d{1,2}/\d{1,2}/\d{2,4})",
         texto_pagina,
     )
     resultado_subasta = match_resultado.group(0) if match_resultado else None
+    precio_final = match_resultado.group(2) if match_resultado else None
+    fecha_subasta = match_resultado.group(3) if match_resultado else None
 
-    # Lista de viñetas técnicas
+    # Lista de viñetas técnicas; si no se encuentra la caja 'essentials' se usan todas las <li> de la página
     essentials_box = soup.find(class_=re.compile(r"essentials", re.IGNORECASE))
     items_essentials = (
         [li.get_text(" ", strip=True) for li in essentials_box.find_all("li")]
         if essentials_box
-        else []
+        else [li.get_text(" ", strip=True) for li in soup.find_all("li")]
     )
 
     marca = None
@@ -176,6 +267,12 @@ def extraer_campos(html: str, url: str) -> dict:
         ):
             transmision = item
 
+    # Si la página no trae las viñetas Make/Model, se toman del título
+    marca_titulo, modelo_titulo = marca_modelo_desde_titulo(titulo)
+    marca = marca or marca_titulo
+    modelo = modelo or modelo_titulo
+    pais_origen = pais_de_origen(marca)
+
     # Estatus del título legal (ej. 'Clean California Title', 'Salvage Title', 'Bill of Sale')
     match_titulo_legal = re.search(
         r"\b(?:Clean|Salvage|Rebuilt|Reconstructed|Duplicate|Bonded)\s+(?:[A-Za-z]+\s+){0,2}Title\b|\bBill of Sale\b",
@@ -197,11 +294,15 @@ def extraer_campos(html: str, url: str) -> dict:
     return {
         "url": url,
         "titulo": titulo,
-        "resultado_subasta": resultado_subasta,
         "marca": marca,
         "modelo": modelo,
+        "anio": anio,
+        "precio_final": precio_final,
         "kilometraje": kilometraje,
         "transmision": transmision,
+        "pais_origen": pais_origen,
+        "fecha_subasta": fecha_subasta,
+        "resultado_subasta": resultado_subasta,
         "titulo_legal": titulo_legal,
         "ubicacion": ubicacion,
         "fotos": fotos,
@@ -209,15 +310,15 @@ def extraer_campos(html: str, url: str) -> dict:
     }
 
 
-def ejecutar_scraping(paginas: int = 8, max_subastas: int = 250, archivo_salida: str = "subastas_carros.csv",
+def ejecutar_scraping(paginas: int = 8, max_subastas: int = 250, archivo_salida: str = "subasta_autos.csv",
                       on_progress=None):
     """Descarga los datos y los guarda directamente en un archivo CSV.
 
     on_progress: función opcional f(idx, total, titulo) para que una GUI (Flet) muestre el avance.
     """
     columnas = [
-        "url", "titulo", "resultado_subasta", "marca", "modelo", "kilometraje",
-        "transmision", "titulo_legal", "ubicacion", "fotos", "comentarios",
+        "url", "titulo", "marca", "modelo", "anio", "precio_final", "kilometraje", "transmision",
+        "pais_origen", "fecha_subasta", "resultado_subasta", "titulo_legal", "ubicacion", "fotos", "comentarios",
     ]
 
     with requests.Session() as session:

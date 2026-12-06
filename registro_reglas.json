@@ -2,7 +2,7 @@
   {
     "paso": 1,
     "regla": "Carga",
-    "detalle": "250 filas y 11 columnas leídas de subastas_carros.csv",
+    "detalle": "250 filas y 15 columnas leídas de subasta_autos.csv",
     "registros_afectados": 250
   },
   {
@@ -20,14 +20,14 @@
   {
     "paso": 4,
     "regla": "Parsear precio",
-    "detalle": "se quitan símbolo $, moneda (USD) y comas; 'Sold for' = vendido, 'Bid to' = puja máxima sin alcanzar reserva (vendido=False, el precio es la puja)",
-    "registros_afectados": 247
+    "detalle": "se quitan símbolo $, moneda (USD) y comas de precio_final; 'Sold for' = vendido, 'Bid to' = puja máxima sin alcanzar reserva (vendido=False, el precio es la puja)",
+    "registros_afectados": 246
   },
   {
     "paso": 5,
     "regla": "Parsear fecha de subasta",
     "detalle": "formato mes/día/año -> datetime",
-    "registros_afectados": 247
+    "registros_afectados": 246
   },
   {
     "paso": 6,
@@ -38,14 +38,14 @@
   {
     "paso": 7,
     "regla": "Año a numérico",
-    "detalle": "primer número de 4 dígitos (18xx/19xx/20xx) del título",
-    "registros_afectados": 230
+    "detalle": "texto -> número; si falta, primer número de 4 dígitos (18xx/19xx/20xx) del título",
+    "registros_afectados": 228
   },
   {
     "paso": 8,
     "regla": "Marca desde el título",
     "detalle": "si no hay viñeta 'Make:', se busca una marca conocida en el título",
-    "registros_afectados": 226
+    "registros_afectados": 0
   },
   {
     "paso": 9,
@@ -57,19 +57,19 @@
     "paso": 10,
     "regla": "Normalizar transmisión",
     "detalle": "Manual / Automática (PDK, DSG, Tiptronic, CVT...) / No informado",
-    "registros_afectados": 225
+    "registros_afectados": 223
   },
   {
     "paso": 11,
     "regla": "País de origen",
     "detalle": "se asigna con un diccionario marca -> país de la marca; sin dato = 'No informado'",
-    "registros_afectados": 226
+    "registros_afectados": 126
   },
   {
     "paso": 12,
     "regla": "Parsear kilometraje",
     "detalle": "millas -> km (x1.609344), sufijo 'k' = x1000, 'TMU' o vacío = NaN",
-    "registros_afectados": 232
+    "registros_afectados": 227
   },
   {
     "paso": 13,
@@ -87,7 +87,7 @@
     "paso": 15,
     "regla": "Eliminar incompletos",
     "detalle": "se eliminan filas sin precio_final o sin año (variables indispensables)",
-    "registros_afectados": 22
+    "registros_afectados": 24
   },
   {
     "paso": 16,
@@ -99,24 +99,24 @@
     "paso": 17,
     "regla": "Kilometraje faltante",
     "detalle": "se deja en blanco (NaN) y no se imputa; las gráficas lo omiten",
-    "registros_afectados": 4
+    "registros_afectados": 7
   },
   {
     "paso": 18,
     "regla": "Outliers de precio (IQR)",
-    "detalle": "fuera de [-63,594, 141,156]; NO se eliminan, solo se marcan en la columna outlier_precio",
-    "registros_afectados": 25
+    "detalle": "fuera de [-64,969, 147,781]; NO se eliminan, solo se marcan en la columna outlier_precio",
+    "registros_afectados": 32
   },
   {
     "paso": 19,
     "regla": "Outliers de kilometraje (IQR)",
-    "detalle": "fuera de [-124,121, 273,387] km; NO se eliminan, solo se marcan en la columna outlier_kilometraje",
-    "registros_afectados": 5
+    "detalle": "fuera de [-145,243, 289,280] km; NO se eliminan, solo se marcan en la columna outlier_kilometraje",
+    "registros_afectados": 8
   },
   {
     "paso": 20,
     "regla": "Resultado",
-    "detalle": "228 registros limpios guardados en autos_limpios.csv",
-    "registros_afectados": 228
+    "detalle": "226 registros limpios guardados en autos_limpios.csv",
+    "registros_afectados": 226
   }
 ]
