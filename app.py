@@ -55,6 +55,7 @@ def main(page: ft.Page):
     page.window.height = 800
     contenido = ft.Container(expand=True, padding=25, bgcolor=ft.Colors.WHITE, border_radius=14,
                              margin=ft.Margin.all(15), shadow=ft.BoxShadow(blur_radius=12, color="#22000000"))
+    selector_archivo = ft.FilePicker()  # diálogo nativo para "Guardar imagen"
 
     def titulo(texto, color=ROJO):
         return ft.Column([ft.Text(texto, size=24, weight=ft.FontWeight.BOLD, color=AZUL),
@@ -171,6 +172,10 @@ def main(page: ft.Page):
         imagen = ft.Image(src=b"", visible=False, fit=ft.BoxFit.CONTAIN)
         estado = ft.Text("")
         boton = crear_boton("Generar gráfica", ft.Icons.INSERT_CHART)
+        boton_guardar = crear_boton("Guardar imagen", ft.Icons.SAVE_ALT)
+        boton_guardar.bgcolor = AZUL
+        boton_guardar.disabled = True
+        png = {"bytes": None}
 
         def ejecutar(e):
             df, fuente = cargar_datos()
@@ -182,8 +187,10 @@ def main(page: ft.Page):
                 return
             try:
                 fig = graficas.GRAFICAS[clave](df)
-                imagen.src = graficas.figura_a_bytes(fig)
+                png["bytes"] = graficas.figura_a_bytes(fig)
+                imagen.src = png["bytes"]
                 imagen.visible = True
+                boton_guardar.disabled = False
                 estado.value = f"{len(df)} registros desde {fuente}"
                 estado.color = None
             except Exception as ex:
@@ -191,8 +198,30 @@ def main(page: ft.Page):
                 estado.color = ft.Colors.RED
             page.update()
 
+        async def guardar(e):
+            if not png["bytes"]:
+                return
+            ruta = await selector_archivo.save_file(
+                dialog_title="Guardar gráfica como", file_name=f"grafica_{clave}.png",
+                file_type=ft.FilePickerFileType.CUSTOM, allowed_extensions=["png"], src_bytes=png["bytes"])
+            if not ruta:
+                return  # el usuario canceló
+            if not ruta.lower().endswith(".png"):
+                ruta += ".png"
+            try:
+                with open(ruta, "wb") as f:
+                    f.write(png["bytes"])
+                estado.value = f"Imagen guardada en {ruta}"
+                estado.color = ft.Colors.GREEN_700
+            except Exception as ex:
+                estado.value = f"No se pudo guardar la imagen: {ex}"
+                estado.color = ft.Colors.RED
+            page.update()
+
         boton.on_click = ejecutar
-        return ft.Column([titulo(nombre_menu), boton, estado, ft.Container(imagen, expand=True)],
+        boton_guardar.on_click = guardar
+        return ft.Column([titulo(nombre_menu), ft.Row([boton, boton_guardar], spacing=10), estado,
+                          ft.Container(imagen, expand=True)],
                          spacing=15, expand=True, scroll=ft.ScrollMode.AUTO)
 
     claves = [None, None, None, "boxplot", "histogramas", "scatter", "conteos"]
