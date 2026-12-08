@@ -1,4 +1,4 @@
-"""Fase 3: carga de autos_limpios.csv a MongoDB (base proyecto_autos, colección subastas)."""
+"""Fase 3: carga de autos_limpios.csv a MongoDB (base proyecto_autos, colección subastas).""" #Version final
 import pandas as pd
 from pymongo import MongoClient
 
@@ -30,7 +30,7 @@ def cargar_csv(archivo_csv="autos_limpios.csv", uri=URI_DEFECTO, cliente=None):
     cliente = cliente or conectar(uri)
     col = cliente[BASE][COLECCION]
     docs = csv_a_documentos(archivo_csv)
-    col.delete_many({})                      # evita duplicados si se carga más de una vez
+    col.delete_many({})                      #Evita duplicados si se carga más de una vez
     col.insert_many(docs)
     col.create_index("url", unique=True)
     return verificar(cliente=cliente)

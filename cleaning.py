@@ -1,4 +1,4 @@
-"""Fase 2: limpieza y preprocesamiento de subasta_autos.csv -> autos_limpios.csv."""
+"""Fase 2: limpieza y preprocesamiento de subasta_autos.csv -> autos_limpios.csv.""" #Version final.
 import json
 import re
 
@@ -7,7 +7,7 @@ import pandas as pd
 
 MILLAS_A_KM = 1.609344
 
-# País de origen de la marca (donde se fundó / fabrica el auto), no donde está el vendedor
+#País de origen de la marca (donde se fundó / fabrica el auto), no donde está el vendedor
 PAIS_ORIGEN = {
     "Porsche": "Alemania", "Mercedes-Benz": "Alemania", "BMW": "Alemania", "Volkswagen": "Alemania",
     "Audi": "Alemania", "Opel": "Alemania", "Ferrari": "Italia", "Lamborghini": "Italia",
@@ -27,7 +27,7 @@ PAIS_ORIGEN = {
     "Citroën": "Francia", "Alpine": "Francia",
 }
 
-# Variantes de escritura -> nombre canónico de la marca
+#Variantes de escritura -> nombre canónico de la marca
 ALIAS_MARCAS = {
     "vw": "Volkswagen", "volkswagen": "Volkswagen", "mercedes": "Mercedes-Benz",
     "mercedes benz": "Mercedes-Benz", "mercedes-benz": "Mercedes-Benz", "chevy": "Chevrolet",
